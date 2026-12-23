@@ -1,5 +1,5 @@
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -28,6 +28,12 @@ def build_graph(llm: BaseChatModel) -> CompiledStateGraph:
     builder.add_edge("tools", "agent")
     return builder.compile()
 
-
+async def answer_question(graph: CompiledStateGraph, question: str, recursion_limit: int) -> str:
+    # Run a question through the graph and then return the LLM's final response message
+    result = graph.ainvoke(
+        {"messages": [HumanMessage(question)]},
+        config={"recursion_limit": recursion_limit}
+    )
+    return str(result["messages"][-1].content)
 
     
