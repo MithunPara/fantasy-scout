@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     LLM_MAX_RETRIES: int = Field(default=2, ge=0)
 
-    groq_api_key = SecretStr
+    groq_api_key: SecretStr
 
     MAX_MESSAGE_LENGTH: int = Field(default=500, ge=1)
 
