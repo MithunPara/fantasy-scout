@@ -1,11 +1,12 @@
-from typing import TypedDict, NotRequired, Any, Literal
-import httpx
-import time
 import asyncio
 import json
 import logging
-from langchain_core.tools import tool
+import time
 from pathlib import Path
+from typing import Any, Literal, NotRequired, TypedDict
+
+import httpx
+from langchain_core.tools import tool
 
 logger = logging.getLogger(__name__)
 _players_lock = asyncio.Lock()
@@ -25,9 +26,11 @@ PLAYERS_CACHE_FILE = Path(".cache/sleeper_players.json")
 # Types
 # --------------------------------------------------------
 
+
 class RawResult(TypedDict):
     data: Any
     error: str | None
+
 
 # Fields to retrieve from Sleeper player endpoint
 class SleeperPlayerRaw(TypedDict):
@@ -46,6 +49,7 @@ class SleeperPlayerRaw(TypedDict):
     age: NotRequired[int | None]
     years_exp: NotRequired[int | None]
 
+
 # Fields we store
 class ParsedPlayer(TypedDict):
     player_id: str
@@ -60,27 +64,33 @@ class ParsedPlayer(TypedDict):
     age: int | None
     years_exp: int | None
 
+
 class PlayersResult(TypedDict):
     data: dict[str, ParsedPlayer] | None
     error: str | None
 
+
 class PlayersListResult(TypedDict):
     data: list[ParsedPlayer] | None
     error: str | None
- 
+
+
 # If ParsedPlayer shape changes, need to delete the cache file so the old format is not used
 class PlayersCache(TypedDict):
     fetched_at: float
     data: dict[str, ParsedPlayer] | None
+
 
 class TrendingPlayer(TypedDict):
     player: ParsedPlayer | None
     player_id: str
     count: int
 
+
 class TrendingResult(TypedDict):
     data: list[TrendingPlayer] | None
     error: str | None
+
 
 # --------------------------------------------------------
 # Cache
@@ -91,10 +101,12 @@ _players_cache: PlayersCache = {"fetched_at": 0.0, "data": None}
 
 # Cache functions synchronous because disk file reads/writes cannot be awaited
 
+
 # Check if the cache is fresh still (under 6 hours since last API pull)
 def _is_fresh() -> bool:
     age = time.time() - _players_cache["fetched_at"]
     return _players_cache["data"] is not None and age < PLAYERS_TTL_SECONDS
+
 
 def _read_disk_cache() -> PlayersCache | None:
     try:
@@ -105,11 +117,12 @@ def _read_disk_cache() -> PlayersCache | None:
             return None
         return {"fetched_at": float(payload["fetched_at"]), "data": payload["data"]}
     except FileNotFoundError:
-        return None # Will occur in the first run where cache isn't set yet
+        return None  # Will occur in the first run where cache isn't set yet
     except (OSError, ValueError, TypeError, KeyError) as e:
-    # ValueError will cover invalid JSON or wrong encoding
+        # ValueError will cover invalid JSON or wrong encoding
         logger.warning("Unreadable disk cache: %s", type(e).__name__)
         return None
+
 
 def _save_disk_cache() -> None:
     try:
@@ -123,8 +136,9 @@ def _save_disk_cache() -> None:
     except (OSError, ValueError, TypeError) as e:
         logger.warning("Disk cache write failed: %s", type(e).__name__)
 
-# If memory cache is empty, load into it and return the cached data if it is fresh (within 6 hours). Otherwise, fetch players API endpoint and return. 
-# If there is an error fetching, return stale cached data. If cache is empty and error fetching, return the API result error. 
+
+# If memory cache is empty, load into it and return the cached data if it is fresh (within 6 hours). Otherwise, fetch players API endpoint and return.
+# If there is an error fetching, return stale cached data. If cache is empty and error fetching, return the API result error.
 async def _get_players() -> PlayersResult:
     # Use a lock so concurrent tool calls will wait instead of potentially calling API multiple times
     async with _players_lock:
@@ -147,32 +161,40 @@ async def _get_players() -> PlayersResult:
 
         if _players_cache["data"] is not None:
             return {"data": _players_cache["data"], "error": None}
-        return {"data": None, "error": api_result["error"] or "Unexpected players response shape"}
+        return {
+            "data": None,
+            "error": api_result["error"] or "Unexpected players response shape",
+        }
+
 
 # --------------------------------------------------------
 # HTTP Request
 # --------------------------------------------------------
 
+
 async def _get(url_path: str, params: dict[str, Any] | None = None) -> RawResult:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.get(f"{BASE_URL}/{url_path}", params=params)
-            response.raise_for_status() # Raise exception for 4xx and 5xx errors
+            response.raise_for_status()  # Raise exception for 4xx and 5xx errors
             return {"data": response.json(), "error": None}
     # Exception if client error when retrieving API result
     # Base error, consider returning more specific error messages
-    except httpx.HTTPError as e: 
+    except httpx.HTTPError as e:
         return {"data": None, "error": f"Sleeper request failed: {e}"}
-    except ValueError: # Bad JSON
+    except ValueError:  # Bad JSON
         return {"data": None, "error": "Sleeper returned invalid JSON"}
+
 
 # --------------------------------------------------------
 # Parsers
 # --------------------------------------------------------
 
+
 # Convert name to lower case with no spaces
 def _normalize_name(name: str) -> str:
     return "".join(c for c in name.lower() if c.isalnum())
+
 
 def _parse_player(raw: SleeperPlayerRaw) -> ParsedPlayer | None:
     player_id = raw.get("player_id")
@@ -199,12 +221,16 @@ def _parse_player(raw: SleeperPlayerRaw) -> ParsedPlayer | None:
         "years_exp": raw.get("years_exp"),
     }
 
-def _parse_players(raw_player_map: dict[str, SleeperPlayerRaw]) -> dict[str, ParsedPlayer]:
+
+def _parse_players(
+    raw_player_map: dict[str, SleeperPlayerRaw],
+) -> dict[str, ParsedPlayer]:
     return {
         player_id: parsed
         for player_id, raw in raw_player_map.items()
         if (parsed := _parse_player(raw)) is not None
     }
+
 
 def _filter_players(
     players_map: dict[str, ParsedPlayer],
@@ -220,23 +246,26 @@ def _filter_players(
     for player in players_map.values():
         if team and player["team"] != team:
             continue
-        if position and player["position"] != position: 
+        if position and player["position"] != position:
             continue
         if injured_only and not player["injury_status"]:
             continue
         player_matches.append(player)
 
     return player_matches
+
+
 # --------------------------------------------------------
 # Public Tools
 # --------------------------------------------------------
+
 
 @tool
 async def get_nfl_state() -> RawResult:
     """Get the current NFL season state.
 
     Use this first when you need to know what "this week" or "this season" is.
-    
+
     Returns:
         dict with keys 'data' and 'error'. On success 'data' is a dict with
         'season' (str), 'week' (int), 'season_type' (str: 'pre', 'regular'
@@ -245,10 +274,10 @@ async def get_nfl_state() -> RawResult:
     """
     return await _get("state/nfl")
 
+
 @tool
 async def get_injured_players(
-    team: str | None = None,
-    position: str | None = None
+    team: str | None = None, position: str | None = None
 ) -> PlayersListResult:
     """List NFL players who currently have an injury designation.
 
@@ -272,7 +301,8 @@ async def get_injured_players(
     players = _filter_players(players_map, team, position, True)
     return {"data": players, "error": None}
 
-@tool 
+
+@tool
 async def find_player(name: str, limit: int = 15) -> PlayersListResult:
     """Search NFL players by name (case-insensitive, partial match).
 
@@ -304,10 +334,11 @@ async def find_player(name: str, limit: int = 15) -> PlayersListResult:
             partial_matches.append(player)
     return {"data": (exact_matches + partial_matches)[:limit], "error": None}
 
+
 @tool
 async def get_trending_players(
     trend_type: Literal["add", "drop"] = "add",
-    lookback_hours: int = 24
+    lookback_hours: int = 24,
     # Add player limit parameter?
 ) -> TrendingResult:
     """Get players most added or dropped across Sleeper fantasy leagues.
@@ -327,8 +358,7 @@ async def get_trending_players(
     lookback_hours = max(1, min(lookback_hours, 168))
 
     trending = await _get(
-        f"players/nfl/trending/{trend_type}",
-        params={"lookback_hours": lookback_hours}             
+        f"players/nfl/trending/{trend_type}", params={"lookback_hours": lookback_hours}
     )
     if trending["error"] is not None:
         return {"data": None, "error": trending["error"]}
@@ -348,7 +378,7 @@ async def get_trending_players(
             {
                 "player": players_map.get(player_id),
                 "player_id": player_id,
-                "count": int(item.get("count", 0))
+                "count": int(item.get("count", 0)),
             }
         )
     return {"data": trending_players, "error": None}

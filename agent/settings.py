@@ -1,6 +1,6 @@
-from dotenv import load_dotenv
-from pydantic import SecretStr, Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
     # .env variables do not NEED to have a matching value in Settings
@@ -20,4 +20,6 @@ class Settings(BaseSettings):
 
     AGENT_RECURSION_LIMIT: int = Field(default=10, ge=1)
 
-settings = Settings()
+
+# groq_api_key is loaded from the environment or .env, not passed in
+settings = Settings()  # pyright: ignore[reportCallIssue]

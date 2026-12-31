@@ -8,6 +8,7 @@ from agent.prompts import SYSTEM_PROMPT
 from agent.state import AgentState
 from tools import ALL_TOOLS
 
+
 def build_graph(llm: BaseChatModel) -> CompiledStateGraph:
     llm_with_tools = llm.bind_tools(ALL_TOOLS)
 
@@ -28,12 +29,13 @@ def build_graph(llm: BaseChatModel) -> CompiledStateGraph:
     builder.add_edge("tools", "agent")
     return builder.compile()
 
-async def answer_question(graph: CompiledStateGraph, question: str, recursion_limit: int) -> str:
+
+async def answer_question(
+    graph: CompiledStateGraph, question: str, recursion_limit: int
+) -> str:
     # Run a question through the graph and then return the LLM's final response message
     result = await graph.ainvoke(
         {"messages": [HumanMessage(question)]},
-        config={"recursion_limit": recursion_limit}
+        config={"recursion_limit": recursion_limit},
     )
     return str(result["messages"][-1].content)
-
-    
