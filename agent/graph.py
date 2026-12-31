@@ -30,7 +30,7 @@ def build_graph(llm: BaseChatModel) -> CompiledStateGraph:
 
 async def answer_question(graph: CompiledStateGraph, question: str, recursion_limit: int) -> str:
     # Run a question through the graph and then return the LLM's final response message
-    result = graph.ainvoke(
+    result = await graph.ainvoke(
         {"messages": [HumanMessage(question)]},
         config={"recursion_limit": recursion_limit}
     )

@@ -1,9 +1,9 @@
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
-from agent.settings import settings
+from agent.settings import Settings
 
-def get_llm() -> BaseChatModel:
+def get_llm(settings: Settings) -> BaseChatModel:
     return init_chat_model(
         settings.LLM_MODEL,
         temperature=settings.LLM_TEMPERATURE,
