@@ -1,9 +1,13 @@
-from typing import Annotated
-from enum import Enum
 from datetime import datetime
+from enum import Enum
+from typing import Annotated
+
 from pydantic import BaseModel, Field
 
-TeamAbbr = Annotated[str, Field(min_length=2, max_length=4, description="NFL team abbreviation")]
+TeamAbbr = Annotated[
+    str, Field(min_length=2, max_length=4, description="NFL team abbreviation")
+]
+
 
 # May need to add validators to make API info match enum values
 class InjuryDesignation(str, Enum):
@@ -14,29 +18,34 @@ class InjuryDesignation(str, Enum):
     PROBABLE = "Probable"
     ACTIVE = "Active"
 
+
 class Conference(str, Enum):
     NFC = "National Football Conference"
     AFC = "American Football Conference"
+
 
 class GameStatus(str, Enum):
     SCHEDULED = "Scheduled"
     IN_PROGRESS = "In Progress"
     COMPLETE = "Complete"
 
+
 class Player(BaseModel):
     player_id: str = Field(min_length=1, description="Source player ID")
-    name: str = Field(min_length=1, description='Player full name')
+    name: str = Field(min_length=1, description="Player full name")
     team: TeamAbbr
     position: str = Field(min_length=1, max_length=4, description="Player position")
     age: int | None = None
     years_exp: int | None = None
 
+
 class Team(BaseModel):
     team_id: str = Field(min_length=1, description="Source team ID")
-    name: str = Field(min_length=1, description='Full team name')
+    name: str = Field(min_length=1, description="Full team name")
     abbreviation: TeamAbbr
     conference: Conference
-    division: str 
+    division: str
+
 
 class Injury(BaseModel):
     player: Player
@@ -46,6 +55,7 @@ class Injury(BaseModel):
     expected_return: str | None = None
     reported_at: datetime | None = None
     last_updated: datetime | None = None
+
 
 class Game(BaseModel):
     game_id: str = Field(min_length=1, description="Source game ID")
@@ -57,6 +67,7 @@ class Game(BaseModel):
     away_team: Team
     home_team_score: int | None = None
     away_team_score: int | None = None
+
 
 """
 # Player overall stats, should include the season, the week, games played, all stats, fantasy points, recent performance (or is that reasoning done by LLM?) 
